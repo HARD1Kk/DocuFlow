@@ -2,8 +2,10 @@ import subprocess
 from pathlib import Path
 
 import pandas as pd
+import pymupdf
 import pymupdf.layout  # noqa: F401
 import pymupdf4llm
+from rapidocr import RapidOCR
 
 from docuflow.interfaces import BaseConverter
 from docuflow.schemas import RawDocument
@@ -11,14 +13,61 @@ from docuflow.utils import get_logger
 
 logger = get_logger(__name__)
 
+# DPI used when rasterising a PDF page for OCR. 200 is enough for body text
+# while keeping the render fast.
+OCR_DPI = 200
+
+
+def _ocr_pages_without_text(pdf_file: Path) -> str:
+    """OCR only the pages that carry no text layer (i.e. scanned pages).
+
+    pymupdf4llm's own `use_ocr` path does not reliably trigger on image-only
+    pages, so pages with an empty text layer are rasterised and read with
+    RapidOCR directly. Pages that already have a text layer are left alone.
+    """
+    ocr: RapidOCR | None = None
+    page_texts: list[str] = []
+
+    with pymupdf.open(pdf_file) as doc:  # type: ignore[no-untyped-call]
+        for page in doc:
+            if page.get_text().strip():
+                continue
+
+            if ocr is None:
+                ocr = RapidOCR()
+
+            pix = page.get_pixmap(dpi=OCR_DPI)
+            result = ocr(pix.tobytes("png"))
+            lines = list(getattr(result, "txts", None) or [])
+
+            if lines:
+                page_texts.append("\n".join(lines))
+                logger.info("OCR recovered %s line(s) from page %s", len(lines), page.number + 1)
+            else:
+                logger.warning(
+                    "OCR found no text on page %s of %s; the page may be blank or unreadable",
+                    page.number + 1,
+                    pdf_file.name,
+                )
+
+    return "\n\n".join(page_texts)
+
 
 def convert_pdf_to_markdown(pdf_file: Path) -> str:
-    """Convert a PDF file into markdown using PyMuPDF4LLM."""
+    """Convert a PDF file into markdown, OCR'ing pages with no text layer."""
     pdf_file = pdf_file.expanduser().resolve()
     try:
-        markdown_text = pymupdf4llm.to_markdown(pdf_file, use_ocr=True)
-        logger.info("Converted PDF %s into %s characters of markdown", pdf_file, len(markdown_text))
-        return str(markdown_text)
+        markdown_text = str(pymupdf4llm.to_markdown(pdf_file))
+
+        ocr_text = _ocr_pages_without_text(pdf_file)
+        if ocr_text:
+            markdown_text = f"{markdown_text}\n\n{ocr_text}".strip()
+
+        if not markdown_text.strip():
+            logger.warning("PDF %s produced no text; it may be a blank or unreadable scan", pdf_file)
+        else:
+            logger.info("Converted PDF %s into %s characters of markdown", pdf_file, len(markdown_text))
+        return markdown_text
     except Exception as exc:
         logger.exception("Failed to convert PDF %s", pdf_file)
         raise RuntimeError(f"PDF conversion failed for {pdf_file}") from exc
