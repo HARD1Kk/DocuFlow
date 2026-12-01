@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "rag-system"
 version = "0.1.0"
@@ -32,6 +36,7 @@ dependencies = [
   "gramformer",
   "paddleocr>=3.7.0",
   "paddlepaddle>=3.3.1",
+  "rapidocr>=3.8.1",
 ]
 
 [tool.ruff]
@@ -55,6 +60,15 @@ mypy_path = ["src"]
 
 [tool.uv.sources]
 gramformer = { git = "https://github.com/PrithivirajDamodaran/Gramformer.git" }
+
+[tool.uv]
+package = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [dependency-groups]
 dev = [

@@ -3240,7 +3240,7 @@ wheels = [
 [[package]]
 name = "rag-system"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "chromadb" },
     { name = "docling" },
@@ -3264,6 +3264,7 @@ dependencies = [
     { name = "pymupdf-layout" },
     { name = "pymupdf4llm" },
     { name = "python-docx" },
+    { name = "rapidocr" },
     { name = "socksio" },
     { name = "torch" },
     { name = "transformers" },
@@ -3305,6 +3306,7 @@ requires-dist = [
     { name = "pymupdf-layout", specifier = ">=1.26.6" },
     { name = "pymupdf4llm", specifier = ">=0.2.9" },
     { name = "python-docx", specifier = ">=1.2.0" },
+    { name = "rapidocr", specifier = ">=3.8.1" },
     { name = "socksio", specifier = ">=1.0.0" },
     { name = "torch", specifier = ">=2.10.0" },
     { name = "transformers", specifier = ">=5.4.0" },
